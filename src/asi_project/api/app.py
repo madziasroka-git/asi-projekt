@@ -4,12 +4,12 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal
 
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Security, status
 from fastapi.security import APIKeyHeader
 
+from asi_project.api.repository import PredictionRepository, create_repository
 from asi_project.api.schemas import HealthResponse, PredictRequest, PredictResponse
 from asi_project.api.settings import Settings
 from asi_project.model_package import load_model_package, predict
@@ -19,8 +19,8 @@ API_KEY_HEADER = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 def create_app(
     model_path: Path,
-    persistence: Literal["sql", "disabled"],
     api_key: str,
+    repository: PredictionRepository,
 ) -> FastAPI:
     """Tworzy aplikację korzystającą ze wskazanego pakietu modelu."""
 
@@ -40,6 +40,7 @@ def create_app(
             del app.state.model_package
 
     app = FastAPI(title="Iranian Churn API", lifespan=lifespan)
+    app.state.repository = repository
 
     @app.get("/healthz", response_model=HealthResponse)
     def healthz() -> HealthResponse:
@@ -49,7 +50,7 @@ def create_app(
 
         return HealthResponse(
             model_version=f"{metadata['model_name']}:{run_id}",
-            persistence=persistence,
+            persistence=repository.mode,
         )
 
     @app.post(
@@ -69,11 +70,18 @@ def create_app(
         run_id = metadata.get("experiment_id", metadata["git_sha"])
         model_version = f"{metadata['model_name']}:{run_id}"
 
-        return PredictResponse(
+        response = PredictResponse(
             prediction=int(row["prediction"]),
             probability=float(row["probability"]),
             model_version=model_version,
         )
+        repository.save(
+            payload=body.model_dump(by_alias=True),
+            prediction=response.prediction,
+            probability=response.probability,
+            model_version=response.model_version,
+        )
+        return response
 
     return app
 
@@ -81,4 +89,5 @@ def create_app(
 def create_app_from_settings(settings: Settings | None = None) -> FastAPI:
     """Tworzy aplikację z konfiguracji env (uvicorn --factory)."""
     settings = settings or Settings()
-    return create_app(settings.model_path, settings.persistence, settings.api_key)
+    repository = create_repository(settings.persistence, settings.database_url)
+    return create_app(settings.model_path, settings.api_key, repository)

@@ -18,3 +18,4 @@ class Settings(BaseSettings):
     api_key: str
     model_path: Path = Path("data/06_models/production")
     persistence: Literal["sql", "disabled"] = "disabled"
+    database_url: str = "sqlite:///data/predictions.db"
