@@ -1,19 +1,35 @@
 """Aplikacja API korzystająca z zapisanego pakietu modelu."""
 
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
 import pandas as pd
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Security, status
+from fastapi.security import APIKeyHeader
 
 from asi_project.api.schemas import HealthResponse, PredictRequest, PredictResponse
+from asi_project.api.settings import Settings
 from asi_project.model_package import load_model_package, predict
 
+API_KEY_HEADER = APIKeyHeader(name="X-API-Key", auto_error=False)
 
-def create_app(model_path: Path, persistence: Literal["sql", "disabled"]) -> FastAPI:
+
+def create_app(
+    model_path: Path,
+    persistence: Literal["sql", "disabled"],
+    api_key: str,
+) -> FastAPI:
     """Tworzy aplikację korzystającą ze wskazanego pakietu modelu."""
+
+    def require_api_key(key: str | None = Security(API_KEY_HEADER)) -> None:
+        if key is None or not secrets.compare_digest(key, api_key):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Brak lub niepoprawny API_KEY.",
+            )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -36,7 +52,11 @@ def create_app(model_path: Path, persistence: Literal["sql", "disabled"]) -> Fas
             persistence=persistence,
         )
 
-    @app.post("/predict", response_model=PredictResponse)
+    @app.post(
+        "/predict",
+        response_model=PredictResponse,
+        dependencies=[Depends(require_api_key)],
+    )
     def predict_endpoint(body: PredictRequest) -> PredictResponse:
         """Wykonuje predykcję dla jednego klienta."""
         package = app.state.model_package
@@ -56,3 +76,9 @@ def create_app(model_path: Path, persistence: Literal["sql", "disabled"]) -> Fas
         )
 
     return app
+
+
+def create_app_from_settings(settings: Settings | None = None) -> FastAPI:
+    """Tworzy aplikację z konfiguracji env (uvicorn --factory)."""
+    settings = settings or Settings()
+    return create_app(settings.model_path, settings.persistence, settings.api_key)
