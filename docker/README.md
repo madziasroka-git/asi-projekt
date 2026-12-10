@@ -32,3 +32,30 @@ wynik. **Pełny trening i pobieranie W&B nie są częścią smoke testu API.**
 
 Obraz musi umieć wczytać wybrany model ze Sprintu 3, dlatego wersje bibliotek
 modelowych muszą być zgodne z pakietem modelu; sam `preflight-s4.txt` nie wystarczy.
+
+### Uruchomienie w trybie `sql` z wolumenem SQLite
+
+```bash
+docker run -d --name asi-api -p 8000:8000 \
+  --env-file .env \
+  -e PERSISTENCE=sql \
+  -e DATABASE_URL=sqlite:////app/data/db/predictions.db \
+  -v asi-sqlite:/app/data/db \
+  asi-api:s4
+```
+
+`DATABASE_URL` musi wskazywać na `/app/data/db`. Inaczej baza powstanie poza wolumenem
+i zniknie razem z kontenerem.
+
+### Test pamięci (`--memory`)
+
+Pomiar z 10.12.2026: start kontenera i 50 predykcji, swap wyłączony
+(`--memory-swap` równe `--memory`).
+
+| `--memory` | Wynik |
+|---|---|
+| 192m i więcej | działa; zużycie ok. 165 MiB po starcie, 173 MiB po predykcjach |
+| 160m | OOM (exit 137) przy pierwszej predykcji |
+| 128m | OOM (exit 137) przy wczytywaniu modelu |
+
+Zalecany limit: **512 MiB**.
