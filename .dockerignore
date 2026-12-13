@@ -1,0 +1,10 @@
+*
+!constraints.txt
+!pyproject.toml
+!README.md
+!requirements/api.txt
+!src/
+!data/06_models/production/
+**/__pycache__/
+**/*.py[cod]
+**/*.egg-info/
