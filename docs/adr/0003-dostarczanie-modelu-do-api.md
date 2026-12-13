@@ -1,9 +1,9 @@
 # ADR-3: Dostarczanie modelu do API i obrazu
 
-- **Status:** proponowany — szkic
+- **Status:** proponowany szkic
 - **Sprint:** S4, rozwijany w S5 i S6
 - **Autor:** Aleksandra Sutyniec
-- **Recenzent:** do wskazania przez zespół przed scaleniem
+- **Recenzent:** Jan Bagiński
 
 ## Kontekst
 
