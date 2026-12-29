@@ -8,3 +8,4 @@ joblib==1.6.0
 autogluon.tabular[lightgbm,catboost]==1.6.3
 catboost==1.2.10
 lightgbm==4.7.0
+psycopg[binary]==3.3.9

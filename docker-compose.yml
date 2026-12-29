@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Ustaw POSTGRES_DB w .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Ustaw POSTGRES_USER w .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ustaw POSTGRES_PASSWORD w .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    environment:
+      API_KEY: ${API_KEY:?Ustaw API_KEY w .env}
+      PERSISTENCE: sql
+      DATABASE_URL: ${DATABASE_URL:?Ustaw DATABASE_URL w .env}
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  ui:
+    build:
+      context: .
+      dockerfile: docker/ui.Dockerfile
+    environment:
+      API_URL: http://api:8000
+      API_KEY: ${API_KEY:?Ustaw API_KEY w .env}
+    ports:
+      - "127.0.0.1:8501:8501"
+
+volumes:
+  postgres-data:
